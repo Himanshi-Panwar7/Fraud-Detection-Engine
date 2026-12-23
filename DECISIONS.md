@@ -56,3 +56,26 @@ Recall:    0.6955
 
 **Takeaway:** A `0.8076` ROC-AUC masked an unusable `0.0052` PR-AUC. Because PR-AUC is low across all thresholds, threshold tuning alone cannot fix this baseline—next step is behavioral feature engineering and non-linear tree models.
 
+## Phase-3 : Feature Engineering
+
+Here the oldbalanceDest, newbalanaceOrg ,newbalanceDest and nameOrig are totally ruled out because 
+I modeled this as an issuing-bank fraud engine. At transaction time, the bank knows its own customer's pre-transaction balance (oldbalanceOrg), so I engineered drain-ratio features from it—but it has no visibility into an external recipient's balance (oldbalanceDest), so I excluded it to mirror production constraints
+
+nameOrig is 99.94% (99.9358%) unique and nameDest is 18.39% uniques so sender-side velocity/consecutive-transfer history yields mostly zeros and gets dropped; receiver-side history is viable
+
+In addition to those three feature I engineering three more important features
+orig_balance_is_zero: 
+ binary flag for oldbalanceOrg == 0 so the model distinguishes missing/zero balances from tiny drain fractions.
+
+log_drain_ratio:
+ continuous amount / oldbalanceOrg (safe fallback 0 when 0/NaN) instead of a hardcoded 80% rule, letting the model learn thresholds—wrapped in np.log1p so extreme outliers don't stretch StandardScaler
+
+ dest_past_tx_count: 
+ strictly prior-hour (step < current_step) count on nameDest, computed on chronologically sorted tc before splitting so Train history carries into Validation without resetting and arbitrary within-hour ordering never leaks.
+
+ buggy ecoding result
+ PR-AUC 0.0174, ROC-AUC 0.9427, TP 684, FN 78, FP 86,252, Precision 0.0079, Recall 0.8976
+ debugged
+ PR-AUC:  0.022
+Precision: 0.0096
+Recall:    0.9619
